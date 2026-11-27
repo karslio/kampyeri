@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Deneme bildirimi gönder"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -22,7 +27,7 @@ jobs:
         env:
           NTFY_KONU: ${{ secrets.NTFY_KONU }}
           PYTHONIOENCODING: utf-8
-        run: python3 izle.py --once
+        run: python3 izle.py ${{ inputs.test && '--test' || '--once' }}
       - name: Durumu kaydet
         run: |
           if [ -n "$(git status --porcelain durum.json)" ]; then
