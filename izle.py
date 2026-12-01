@@ -37,6 +37,8 @@ DEFAULT_CONFIG = {
     "numberOfDays": 5,
     "stayType": 968,
     "kontrol_dakika": 10,
+    # Fiyat en az bu kadar euro değişirse bildirim gelir (küçük oynamalar yok sayılır)
+    "fiyat_esik": 25,
     # Telefona bildirim için (isteğe bağlı): ntfy uygulamasında abone olduğun
     # konu adını yaz, örn. "kampyeri-x7k2p9". Boş bırakılırsa kullanılmaz.
     "ntfy_konu": "",
@@ -113,6 +115,11 @@ def click_url(cfg):
     return cfg["url"] + "#filter:" + base64.b64encode(raw).decode()
 
 
+def euro(price):
+    """'5.133' / '5.133,50' -> 5133.0 / 5133.5"""
+    return float(price.replace(".", "").replace(",", "."))
+
+
 def notify(title, body, cfg):
     log(f"BİLDİRİM: {title} | {body}")
     toast(title, body)
@@ -176,6 +183,8 @@ def check(cfg):
     state = load_state()
     donem = f"{cfg['giris']} → {cfg['cikis']}"
     fiyat = f"€{price}" if price else "fiyat yok"
+    if not price and state:
+        price = state.get("fiyat")  # fiyat okunamadıysa eskisini koru
 
     if state is None or state.get("donem") != donem:
         log(f"İlk kayıt: {len(units)} ev boş ({fiyat}): {', '.join(units) or '-'}")
@@ -194,7 +203,12 @@ def check(cfg):
                    f"Boşalan: {', '.join(back)}. {donem} için {len(units)} ev boş ({fiyat}).",
                    cfg)
         if price and state.get("fiyat") and price != state["fiyat"]:
-            notify("Fiyat değişti", f"{donem}: €{state['fiyat']} → €{price}", cfg)
+            if abs(euro(price) - euro(state["fiyat"])) >= float(cfg["fiyat_esik"]):
+                notify("Fiyat değişti", f"{donem}: €{state['fiyat']} → €{price}", cfg)
+            else:
+                # Küçük oynama: karşılaştırma fiyatı aynı kalsın ki yavaş yavaş
+                # biriken değişiklik de eşiği aşınca bildirilsin
+                price = state["fiyat"]
         if not gone and not back:
             log(f"Değişiklik yok: {len(units)} ev boş ({fiyat})")
 
