@@ -2,3 +2,4 @@ config.json
 kayit.log
 __pycache__/
 *.tmp
+durum-yerel.json

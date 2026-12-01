@@ -7,7 +7,9 @@ Kullanım:
     python izle.py            sürekli izler (config.json'daki aralıkla)
     python izle.py --once     tek sefer kontrol edip çıkar
     python izle.py --test     deneme bildirimi gönderir
+    python izle.py --uyar BAŞLIK METİN   verilen bildirimi gönderir
 """
+import base64
 import json
 import os
 import re
@@ -20,10 +22,12 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.join(HERE, "config.json")
-STATE_FILE = os.path.join(HERE, "durum.json")
 LOG_FILE = os.path.join(HERE, "kayit.log")
 
 IN_CLOUD = bool(os.environ.get("GITHUB_ACTIONS"))
+# durum.json bulut (GitHub Actions) tarafından commit edilir; bilgisayardaki
+# izleyici kendi dosyasını kullanır ki git çakışması olmasın.
+STATE_FILE = os.path.join(HERE, "durum.json" if IN_CLOUD else "durum-yerel.json")
 
 DEFAULT_CONFIG = {
     "url": "https://www.roompot.nl/parken/de-katjeskelder/accommodaties/fv22-comfort",
@@ -101,6 +105,14 @@ def fetch(cfg):
     return units, (m.group(1) if m else None)
 
 
+def click_url(cfg):
+    """Sitede doğru tarihler seçili açılan bağlantı (#filter:<base64 json>)."""
+    model = {"a": cfg["giris"], "d": cfg["cikis"],
+             "nd": cfg["numberOfDays"], "st": cfg["stayType"]}
+    raw = json.dumps(model, separators=(",", ":")).encode()
+    return cfg["url"] + "#filter:" + base64.b64encode(raw).decode()
+
+
 def notify(title, body, cfg):
     log(f"BİLDİRİM: {title} | {body}")
     toast(title, body)
@@ -110,7 +122,7 @@ def notify(title, body, cfg):
                 "https://ntfy.sh/" + urllib.parse.quote(cfg["ntfy_konu"]),
                 data=body.encode("utf-8"),
                 headers={"Title": title.encode("utf-8").decode("latin-1"),
-                         "Priority": "high", "Click": cfg["url"]},
+                         "Priority": "high", "Click": click_url(cfg)},
             )
             urllib.request.urlopen(req, timeout=20).close()
         except Exception as e:
@@ -200,6 +212,10 @@ def main():
     cfg = load_config()
     if "--test" in sys.argv:
         notify("Deneme bildirimi", "Bildirimler çalışıyor.", cfg)
+        return
+    if "--uyar" in sys.argv:
+        i = sys.argv.index("--uyar")
+        notify(sys.argv[i + 1], sys.argv[i + 2], cfg)
         return
     if "--once" in sys.argv:
         check(cfg)

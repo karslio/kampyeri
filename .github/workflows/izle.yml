@@ -1,8 +1,11 @@
 name: Kamp takibi
 
+# Tek bir iş ~5,5 saat boyunca 10 dakikada bir kontrol eder ve biterken
+# kendini yeniden başlatır. GitHub'ın zamanlayıcısı (schedule) saatlerce
+# gecikebildiği için yalnızca zincir koparsa yeniden başlatan yedek olarak durur.
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "43 * * * *"
   workflow_dispatch:
     inputs:
       test:
@@ -12,28 +15,63 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
+# Aynı anda tek iş çalışır; yenisi sırada bekler, eskisi bitince başlar.
 concurrency:
   group: izle
   cancel-in-progress: false
 
+env:
+  NTFY_KONU: ${{ secrets.NTFY_KONU }}
+  PYTHONIOENCODING: utf-8
+  ARALIK_SANIYE: 600
+  SURE_DAKIKA: 330
+
 jobs:
   kontrol:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
-      - name: Kontrol et
-        env:
-          NTFY_KONU: ${{ secrets.NTFY_KONU }}
-          PYTHONIOENCODING: utf-8
-        run: python3 izle.py ${{ inputs.test && '--test' || '--once' }}
-      - name: Durumu kaydet
+
+      - name: Deneme bildirimi
+        if: ${{ inputs.test }}
+        run: python3 izle.py --test
+
+      - name: İzle
+        if: ${{ !inputs.test }}
         run: |
-          if [ -n "$(git status --porcelain durum.json)" ]; then
-            git config user.name "kamp-takip"
-            git config user.email "actions@users.noreply.github.com"
-            git add durum.json
-            git commit -m "Durum güncellendi"
-            git push
-          fi
+          git config user.name "kamp-takip"
+          git config user.email "actions@users.noreply.github.com"
+          bitis=$((SECONDS + SURE_DAKIKA * 60))
+          hata=0
+          while :; do
+            # Kod ya da tarihler değiştiyse çalışan iş de güncellensin
+            git pull -q --rebase || true
+            if python3 izle.py --once; then
+              if [ "$hata" -ge 6 ]; then
+                python3 izle.py --uyar "Kamp takibi düzeldi" "Site tekrar yanıt veriyor." || true
+              fi
+              hata=0
+            else
+              hata=$((hata + 1))
+              echo "HATA: art arda $hata başarısız kontrol"
+              if [ "$hata" -eq 6 ]; then
+                python3 izle.py --uyar "Kamp takibi çalışmıyor" "Art arda 6 kontrol başarısız oldu." || true
+              fi
+            fi
+            if [ -n "$(git status --porcelain durum.json)" ]; then
+              git add durum.json
+              git commit -q -m "Durum güncellendi"
+              git push -q || { git pull -q --rebase && git push -q; } || true
+            fi
+            [ $((SECONDS + ARALIK_SANIYE)) -ge "$bitis" ] && break
+            sleep "$ARALIK_SANIYE"
+          done
+
+      - name: Yeniden başlat
+        if: ${{ !inputs.test && !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run izle.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
