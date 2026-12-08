@@ -120,7 +120,7 @@ def euro(price):
     return float(price.replace(".", "").replace(",", "."))
 
 
-def notify(title, body, cfg):
+def notify(title, body, cfg, link=None):
     log(f"BİLDİRİM: {title} | {body}")
     toast(title, body)
     if cfg.get("ntfy_konu"):
@@ -129,7 +129,7 @@ def notify(title, body, cfg):
                 "https://ntfy.sh/" + urllib.parse.quote(cfg["ntfy_konu"]),
                 data=body.encode("utf-8"),
                 headers={"Title": title.encode("utf-8").decode("latin-1"),
-                         "Priority": "high", "Click": click_url(cfg)},
+                         "Priority": "high", "Click": link or click_url(cfg)},
             )
             urllib.request.urlopen(req, timeout=20).close()
         except Exception as e:
