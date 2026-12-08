@@ -33,7 +33,9 @@ def check(cfg):
     new = sorted(set(available) - set(old))
     if new:
         izle.notify("Hetzner sunucu satışta!", f"Şu an alınabilir: {', '.join(available)}",
-                    cfg, URL)
+                    cfg,
+                    "https://console.hetzner.com/create/server?type="
+                    + min(new, key=list(plans).index).lower())
     izle.log(f"Hetzner: {len(plans)} plandan {len(available)} tanesi satışta")
     if available != old:
         with open(STATE_FILE, "w", encoding="utf-8") as f:

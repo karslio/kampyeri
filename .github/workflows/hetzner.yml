@@ -1,6 +1,6 @@
 name: Hetzner takibi
 
-# Kamp takibinden bağımsız. 10 dakikada bir kontrol eder, biterken kendini
+# Kamp takibinden bağımsız. 2 dakikada bir kontrol eder, biterken kendini
 # yeniden başlatır; schedule yalnızca zincir koparsa devreye giren yedektir.
 on:
   schedule:
@@ -38,8 +38,8 @@ jobs:
               hata=0
             else
               hata=$((hata + 1))
-              if [ "$hata" -eq 6 ]; then
-                python3 izle.py --uyar "Hetzner takibi çalışmıyor" "Art arda 6 kontrol başarısız oldu." || true
+              if [ "$hata" -eq 30 ]; then
+                python3 izle.py --uyar "Hetzner takibi çalışmıyor" "Art arda 30 kontrol başarısız oldu." || true
               fi
             fi
             if [ -n "$(git status --porcelain durum-hetzner.json)" ]; then
@@ -47,8 +47,8 @@ jobs:
               git commit -q -m "Hetzner durumu güncellendi"
               git push -q || { git pull -q --rebase && git push -q; } || true
             fi
-            [ $((SECONDS + 600)) -ge "$bitis" ] && break
-            sleep 600
+            [ $((SECONDS + 120)) -ge "$bitis" ] && break
+            sleep 120
           done
 
       - name: Yeniden başlat
