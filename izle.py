@@ -56,6 +56,8 @@ def load_config():
     # GitHub Actions'ta konu adı gizli değişkenden (secret) gelir
     if os.environ.get("NTFY_KONU"):
         cfg["ntfy_konu"] = os.environ["NTFY_KONU"].strip()
+    if os.environ.get("NTFY_KONU_HETZNER"):
+        cfg["ntfy_konu_hetzner"] = os.environ["NTFY_KONU_HETZNER"].strip()
     return cfg
 
 
@@ -122,17 +124,19 @@ def euro(price):
 
 def notify(title, body, cfg, link=None):
     # İki takip telefonda ayırt edilsin: ayrı başlık öneki ve renkli simge
+    konu = cfg.get("ntfy_konu")
     if title.startswith("Hetzner"):
+        konu = cfg.get("ntfy_konu_hetzner") or konu
         tags = "red_circle,computer"
     else:
         tags = "green_circle,camping"
         title = "KAMP · " + title
     log(f"BİLDİRİM: {title} | {body}")
     toast(title, body)
-    if cfg.get("ntfy_konu"):
+    if konu:
         try:
             req = urllib.request.Request(
-                "https://ntfy.sh/" + urllib.parse.quote(cfg["ntfy_konu"]),
+                "https://ntfy.sh/" + urllib.parse.quote(konu),
                 data=body.encode("utf-8"),
                 headers={"Title": title.encode("utf-8").decode("latin-1"),
                          "Priority": "high", "Tags": tags, "Click": link or click_url(cfg)},

@@ -17,6 +17,7 @@ concurrency:
 
 env:
   NTFY_KONU: ${{ secrets.NTFY_KONU }}
+  NTFY_KONU_HETZNER: ${{ secrets.NTFY_KONU_HETZNER }}
   PYTHONIOENCODING: utf-8
 
 jobs:
