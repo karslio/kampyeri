@@ -121,6 +121,12 @@ def euro(price):
 
 
 def notify(title, body, cfg, link=None):
+    # İki takip telefonda ayırt edilsin: ayrı başlık öneki ve renkli simge
+    if title.startswith("Hetzner"):
+        tags = "red_circle,computer"
+    else:
+        tags = "green_circle,camping"
+        title = "KAMP · " + title
     log(f"BİLDİRİM: {title} | {body}")
     toast(title, body)
     if cfg.get("ntfy_konu"):
@@ -129,7 +135,7 @@ def notify(title, body, cfg, link=None):
                 "https://ntfy.sh/" + urllib.parse.quote(cfg["ntfy_konu"]),
                 data=body.encode("utf-8"),
                 headers={"Title": title.encode("utf-8").decode("latin-1"),
-                         "Priority": "high", "Click": link or click_url(cfg)},
+                         "Priority": "high", "Tags": tags, "Click": link or click_url(cfg)},
             )
             urllib.request.urlopen(req, timeout=20).close()
         except Exception as e:
