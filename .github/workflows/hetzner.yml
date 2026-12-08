@@ -1,0 +1,58 @@
+name: Hetzner takibi
+
+# Kamp takibinden bağımsız. 10 dakikada bir kontrol eder, biterken kendini
+# yeniden başlatır; schedule yalnızca zincir koparsa devreye giren yedektir.
+on:
+  schedule:
+    - cron: "13 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: hetzner
+  cancel-in-progress: false
+
+env:
+  NTFY_KONU: ${{ secrets.NTFY_KONU }}
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: İzle
+        run: |
+          git config user.name "kamp-takip"
+          git config user.email "actions@users.noreply.github.com"
+          bitis=$((SECONDS + 330 * 60))
+          hata=0
+          while :; do
+            git pull -q --rebase || true
+            if python3 hetzner.py; then
+              hata=0
+            else
+              hata=$((hata + 1))
+              if [ "$hata" -eq 6 ]; then
+                python3 izle.py --uyar "Hetzner takibi çalışmıyor" "Art arda 6 kontrol başarısız oldu." || true
+              fi
+            fi
+            if [ -n "$(git status --porcelain durum-hetzner.json)" ]; then
+              git add durum-hetzner.json
+              git commit -q -m "Hetzner durumu güncellendi"
+              git push -q || { git pull -q --rebase && git push -q; } || true
+            fi
+            [ $((SECONDS + 600)) -ge "$bitis" ] && break
+            sleep 600
+          done
+
+      - name: Yeniden başlat
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run hetzner.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
